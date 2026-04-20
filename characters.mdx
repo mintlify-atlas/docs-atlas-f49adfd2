@@ -1,0 +1,194 @@
+---
+title: "Character data model, fields, and categories"
+description: "The Character interface, the six seed public figures with their vote counts and categories, and the helpers that map raw JSON into typed objects."
+---
+
+Every public figure in Rule of Thumb is represented by a `Character` object. The app ships with six seed characters defined in `src/assets/data.json`. When the app initialises, these records are mapped from raw JSON into typed `Character` instances and stored in both React state and `localStorage`. From that point on, votes accumulate on top of the seed counts.
+
+## The `Character` interface
+
+```typescript
+export default interface Character {
+  name: string
+  description: string
+  category: string
+  picture: string
+  lastUpdated: Date
+  votes: {
+    positive: number
+    negative: number
+  }
+}
+```
+
+### Fields
+
+<ParamField path="name" type="string" required>
+  The public figure's display name shown on their card, for example `"Elon Musk"`.
+</ParamField>
+
+<ParamField path="description" type="string" required>
+  A short biographical sentence displayed below the name on each card.
+</ParamField>
+
+<ParamField path="category" type="string" required>
+  One of four values: `"entertainment"`, `"business"`, `"politics"`, or `"environment"`. Rendered in sentence case via Lodash `startCase` next to the card timestamp, for example "In Business".
+</ParamField>
+
+<ParamField path="picture" type="string" required>
+  The filename of the character's photo as it sits under `/public/img/`, for example `"elon.png"`. The full path is resolved at runtime by `retrievePhoto()`.
+</ParamField>
+
+<ParamField path="lastUpdated" type="Date" required>
+  A JavaScript `Date` representing when the record was last updated. Displayed on the card as a relative time string (e.g. "3 years ago") using `date-fns` `formatDistanceStrict`.
+</ParamField>
+
+<ParamField path="votes.positive" type="number" required>
+  The cumulative count of thumbs-up votes. Incremented by 1 each time a user submits a positive vote.
+</ParamField>
+
+<ParamField path="votes.negative" type="number" required>
+  The cumulative count of thumbs-down votes. Incremented by 1 each time a user submits a negative vote.
+</ParamField>
+
+## Seed data structure
+
+The raw data lives in `src/assets/data.json` under a top-level `data` array. Each element is a plain JSON object whose `lastUpdated` field is an ISO 8601 string (converted to a `Date` by `objectToCharacter`). Here is one entry:
+
+```json
+{
+  "name": "Elon Musk",
+  "description": "In 2002, Musk founded SpaceX, an aerospace manufacturer and space transport services company, of which he is CEO, CTO, and lead designer.",
+  "category": "business",
+  "picture": "elon.png",
+  "lastUpdated": "2020-12-20T23:43:38.041Z",
+  "votes": {
+    "positive": 1237,
+    "negative": 894
+  }
+}
+```
+
+## Characters in the dataset
+
+<CardGroup cols={2}>
+  <Card title="Kanye West" href="/characters">
+    **Category:** Entertainment  
+    **Seed votes:** 23 positive / 36 negative  
+    **Last updated:** 2020-03-10
+  </Card>
+  <Card title="Mark Zuckerberg" href="/characters">
+    **Category:** Business  
+    **Seed votes:** 418 positive / 324 negative  
+    **Last updated:** 2021-02-14
+  </Card>
+  <Card title="Cristina Fernández de Kirchner" href="/characters">
+    **Category:** Politics  
+    **Seed votes:** 45 positive / 97 negative  
+    **Last updated:** 2020-12-10
+  </Card>
+  <Card title="Malala Yousafzai" href="/characters">
+    **Category:** Politics  
+    **Seed votes:** 18 positive / 3 negative  
+    **Last updated:** 2020-12-10
+  </Card>
+  <Card title="Elon Musk" href="/characters">
+    **Category:** Business  
+    **Seed votes:** 1237 positive / 894 negative  
+    **Last updated:** 2020-12-20
+  </Card>
+  <Card title="Greta Thunberg" href="/characters">
+    **Category:** Environment  
+    **Seed votes:** 118 positive / 45 negative  
+    **Last updated:** 2021-02-26
+  </Card>
+</CardGroup>
+
+## Categories
+
+<AccordionGroup>
+  <Accordion title="Entertainment">
+    Public figures whose prominence stems from music, film, or popular culture. Currently: **Kanye West**.
+  </Accordion>
+  <Accordion title="Business">
+    Entrepreneurs and executives whose influence comes from commerce and technology. Currently: **Mark Zuckerberg**, **Elon Musk**.
+  </Accordion>
+  <Accordion title="Politics">
+    Political leaders and activists. Currently: **Cristina Fernández de Kirchner**, **Malala Yousafzai**.
+  </Accordion>
+  <Accordion title="Environment">
+    Figures known for environmental advocacy. Currently: **Greta Thunberg**.
+  </Accordion>
+</AccordionGroup>
+
+## Character mapping helpers
+
+Raw JSON cannot be used directly as a `Character` because `lastUpdated` must be a `Date` instance, not a string. Two helpers in `src/helpers/characterMapper.ts` handle this conversion.
+
+### `objectToCharacter`
+
+Converts a single raw JSON object into a typed `Character`, parsing the ISO string into a `Date`:
+
+```typescript
+export function objectToCharacter(object: CharacterObject): Character {
+  return {
+    name: object.name,
+    description: object.description,
+    category: object.category,
+    picture: object.picture,
+    lastUpdated: new Date(object.lastUpdated),
+    votes: {
+      positive: object.votes.positive,
+      negative: object.votes.negative
+    }
+  }
+}
+```
+
+### `objectArrayToCharacters`
+
+Maps an entire array of raw objects using `objectToCharacter` via Lodash `map`. Called once on app startup with the full `data.json` payload:
+
+```typescript
+export function objectArrayToCharacters(objectArray: CharacterObject[]): Character[] {
+  return map(objectArray, object => objectToCharacter(object))
+}
+```
+
+In `App.tsx` this is invoked inside a `useEffect` that runs on mount:
+
+```typescript
+useEffect(() => {
+  ;(async () => {
+    try {
+      const currentCharacters = objectArrayToCharacters(data.data)
+      storeCurrentCharacters(currentCharacters)
+    } catch (error) {
+      console.warn(error)
+    }
+  })()
+}, [])
+```
+
+## Photo resolution
+
+`src/helpers/characterPhoto.ts` exports `retrievePhoto`, which builds an absolute URL for a character's image by prepending the `PUBLIC_URL` environment variable:
+
+```typescript
+const IMAGES_PATH = `${process.env.PUBLIC_URL}/img/`
+
+export function retrievePhoto({ photo, tag }: { photo: string; tag?: string }) {
+  if (!tag) {
+    return `${IMAGES_PATH}${photo}`
+  }
+
+  const photoTokens = split(photo, '.')
+  return `${IMAGES_PATH}${photoTokens[0]}${tag}${photoTokens[1]}`
+}
+```
+
+The optional `tag` parameter allows `HorizontalCard` to request higher-resolution variants. On wide screens (≥ 992 px) it passes `"@3x."`, and on narrower screens `"@2x."`, producing paths like `/img/elon@3x.png`. The standard `Card` component omits the tag entirely, resolving a plain path such as `/img/elon.png`.
+
+<Note>
+  All character images must be placed in the `/public/img/` directory for `retrievePhoto` to resolve them correctly.
+</Note>

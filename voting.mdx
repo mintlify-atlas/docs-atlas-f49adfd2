@@ -1,0 +1,124 @@
+---
+title: "How voting works in Rule of Thumb"
+description: "Cast thumbs up or down votes for public figures, see approval percentages in real time, and re-vote at any time. Votes persist via localStorage."
+---
+
+Voting is the core interaction in Rule of Thumb. Each character card presents two thumb icons — one for approval, one for disapproval — along with a **Vote Now** button and a gauge bar that reflects the current split in real time. Once you submit a vote, it is saved to `localStorage` so your contribution persists if you refresh the page.
+
+## Vote flow
+
+<Steps>
+  <Step title="Select a direction">
+    Click the thumbs-up or thumbs-down icon on a character card. Selecting one automatically deselects the other. The icon you choose gains a white border to confirm your selection, and the **Vote Now** button becomes active.
+  </Step>
+  <Step title="Submit your vote">
+    Click **Vote Now**. The thumb icons are hidden and the card displays "Thank you for voting!" in place of the timestamp. The `vote` function in `App.tsx` increments the appropriate counter in React state and persists the updated character list to `localStorage`.
+  </Step>
+  <Step title="Review the gauge bar">
+    The `GaugeBar` at the bottom of the card updates immediately. The green segment represents the positive percentage; the yellow segment represents the negative percentage. The dominant thumb icon shown in the top-left corner of the card reflects whichever direction has the higher percentage.
+  </Step>
+  <Step title="Vote again">
+    Click **Vote Again** to reset the card to its initial state. The thumb icons reappear, the button becomes disabled until a new selection is made, and the timestamp is restored.
+  </Step>
+</Steps>
+
+## The `vote` function
+
+`App.tsx` owns the authoritative character state and exposes a `vote` function through `LocalStorageContext`. Any card component calls this function when the user submits a vote.
+
+```typescript
+const vote = ({ character, vote }: { character: Character; vote: 'positive' | 'negative' }) => {
+  const currentCharacters = characters.map(characterItem => {
+    if (characterItem.name === character.name) {
+      return {
+        ...characterItem,
+        votes: {
+          ...characterItem.votes,
+          [vote]: characterItem.votes[vote] + 1
+        }
+      }
+    }
+    return characterItem
+  })
+
+  storeCurrentCharacters(currentCharacters)
+}
+```
+
+`storeCurrentCharacters` both updates React state via `setCharacters` and writes the full character array to `localStorage` under the key `"characters"`:
+
+```typescript
+const storeCurrentCharacters = (currentCharacters: Character[]) => {
+  localStorage.setItem('characters', JSON.stringify(currentCharacters))
+  setCharacters(currentCharacters)
+}
+```
+
+<Note>
+  Votes accumulate on top of the seed counts from `data.json`. Each browser session starts from whatever was last stored in `localStorage`, so totals carry forward across reloads.
+</Note>
+
+## Percentage calculation
+
+Vote percentages are computed by `calculatePercentage` in `src/utils/percentage.ts`:
+
+```typescript
+export function calculatePercentage(value: number, total: number) {
+  return (value / total) * 100
+}
+```
+
+Both `Card` and `HorizontalCard` call this utility with `votes.positive` / `votes.negative` as the `value` and `votes.positive + votes.negative` as the `total`. The resulting percentages drive the `GaugeBar` widths and the dominant-thumb display logic.
+
+## The GaugeBar
+
+`GaugeBar` accepts a `color` (`"green"` or `"yellow"`) and a `percentage`, rendering a proportional segment. Percentages are rounded to two decimal places using Lodash `round`.
+
+```typescript
+export default function GaugeBar({
+  percentage,
+  color
+}: {
+  percentage: number
+  color: 'green' | 'yellow'
+}): JSX.Element {
+  const gauges: { [key: string]: { image: string; thumbType: string } } = {
+    green: { image: thumbsUp, thumbType: 'up' },
+    yellow: { image: thumbsDown, thumbType: 'down' }
+  }
+
+  return (
+    <GaugeBarItem className={`white-text ${color}`} percentage={percentage}>
+      <img src={gauges[color].image} alt={`thumbs ${gauges[color].thumbType}`} />
+      <span>{round(percentage, 2)}%</span>
+    </GaugeBarItem>
+  )
+}
+```
+
+The two bars always appear side by side: green on the left, yellow on the right. Their widths are set by the `percentage` prop so they fill the card proportionally.
+
+## Dominant thumb indicator
+
+The card-level `Thumb` component in the top-left corner of each card shows a thumbs-up when `positivePercentage >= negativePercentage`, and a thumbs-down otherwise:
+
+```typescript
+<Thumb className="thumb-position" up={positivePercentage >= negativePercentage} />
+```
+
+This indicator is read-only and always reflects the current aggregate sentiment, independent of how the user's own vote buttons are set.
+
+## VoteButton states
+
+<CardGroup cols={2}>
+  <Card title="Vote Now" href="/voting">
+    Rendered when `hasVoted` is `false`. The button is disabled (non-clickable) until the user selects a thumb direction. Once active, clicking it submits the vote.
+  </Card>
+  <Card title="Vote Again" href="/voting">
+    Rendered when `hasVoted` is `true`. Always enabled. Clicking it resets all local state — thumb selections, `hasVoted`, `disabled`, and `visible` — so the user can cast a new vote.
+  </Card>
+</CardGroup>
+
+<Tip>
+  Because votes are stored in `localStorage`, opening the app in a private/incognito window starts from the original seed data in `data.json`.
+</Tip>

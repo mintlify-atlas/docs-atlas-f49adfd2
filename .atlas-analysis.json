@@ -1,0 +1,54 @@
+{
+  "projectType": "frontend",
+  "projectName": "Rule of Thumb",
+  "projectDescription": "A crowd-sourced court of public opinion where users vote thumbs up or down on notable public figures, with results tracked and displayed in real time.",
+  "theme": "almond",
+  "primaryColor": "#232323",
+  "lightColor": null,
+  "darkColor": null,
+  "navigation": {
+    "groups": [
+      {
+        "group": "Get Started",
+        "pages": ["introduction", "quickstart", "project-structure"]
+      },
+      {
+        "group": "Features",
+        "pages": ["voting", "characters", "views"]
+      },
+      {
+        "group": "Architecture",
+        "pages": ["components", "state-management", "data-model"]
+      }
+    ]
+  },
+  "keyFeatures": [
+    "Thumbs up / thumbs down voting on public figures",
+    "Real-time vote percentage gauge bar per character",
+    "Grid and list view toggle for character cards",
+    "Votes persisted to localStorage across sessions",
+    "Responsive layout with mobile and desktop support",
+    "Featured hero card highlighting a specific character",
+    "Character categories (politics, business, entertainment, environment)"
+  ],
+  "publicApiSurface": [
+    "Character interface (name, description, category, picture, lastUpdated, votes)",
+    "LocalStorageContext (currentCharacters, storeCurrentCharacters, vote)",
+    "useLocalStorage() hook",
+    "objectToCharacter(object: CharacterObject): Character",
+    "objectArrayToCharacters(objectArray: CharacterObject[]): Character[]",
+    "calculatePercentage(value: number, total: number): number",
+    "retrievePhoto({ photo, tag? }): string",
+    "Card component",
+    "HorizontalCard component",
+    "GaugeBar component",
+    "VoteButton component",
+    "Thumb component",
+    "CardsContainer component",
+    "Header component",
+    "Navbar component",
+    "TopBanner component",
+    "BottomBanner component",
+    "Footer component"
+  ]
+}

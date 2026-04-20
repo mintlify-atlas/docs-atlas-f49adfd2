@@ -1,0 +1,36 @@
+---
+title: "Rule of Thumb: Public Opinion Voting App"
+description: "Explore Rule of Thumb, a React app where users cast thumbs up or down votes on public figures across politics, entertainment, business, and environment."
+---
+
+Rule of Thumb is a React 18 application that lets users cast thumbs up or thumbs down votes on well-known public figures. Each character is loaded from a bundled JSON dataset, displayed in either a grid or list layout, and updated vote counts are persisted to `localStorage` so your rulings survive a page refresh. A proportional gauge bar visualises the positive-to-negative split for each character at a glance.
+
+## Key features
+
+- **Thumbs up / thumbs down voting** — cast a positive or negative vote on any character; votes are tracked independently per character
+- **Gauge bar results** — a proportional bar shows the percentage split between positive and negative votes in real time
+- **Grid and list views** — switch between a card grid and a horizontal list using a dropdown powered by `react-select`
+- **`localStorage` persistence** — vote state survives browser refreshes without a backend or database
+- **Responsive layout** — the app switches to a grid layout automatically below 768 px using CSS media helpers; wider viewports default to the horizontal list
+- **Character categories** — characters are tagged with categories such as `entertainment`, `business`, and `politics` drawn from the seed data in `assets/data.json`
+
+## Tech stack
+
+| Package | Version | Role |
+|---|---|---|
+| `react` | ^18.0.0 | UI rendering and component model |
+| `typescript` | ^4.4.2 | Static typing throughout the codebase |
+| `styled-components` | ^5.3.5 | CSS-in-JS component styling |
+| `date-fns` | ^2.28.0 | Date formatting for "last updated" timestamps |
+| `lodash` | ^4.17.21 | Array utilities (`map`, `find`) in helpers and containers |
+| `react-select` | ^5.3.0 | Accessible grid / list view switcher dropdown |
+| `react-helmet` | ^6.1.0 | Document `<head>` management (title, meta, fonts) |
+
+<CardGroup cols={2}>
+  <Card title="Quickstart" icon="rocket" href="/quickstart">
+    Clone the repo and have a running local instance in under five minutes.
+  </Card>
+  <Card title="Voting system" icon="thumbs-up" href="/voting">
+    Understand how votes are cast, stored, and reflected in the UI.
+  </Card>
+</CardGroup>

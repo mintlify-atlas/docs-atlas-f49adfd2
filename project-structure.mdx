@@ -1,0 +1,118 @@
+---
+title: "Rule of Thumb Source Code Layout Explained"
+description: "A directory-by-directory walkthrough of the Rule of Thumb src/ folder, covering components, context, hooks, helpers, types, and utilities."
+---
+
+All application code lives under `src/`. The directory is organised by concern rather than by feature: shared types, context, hooks, and utility functions each have their own folder, while UI components are grouped under `components/`. Understanding this layout makes it straightforward to locate the file responsible for any given behaviour.
+
+## Directory tree
+
+```
+src/
+├── App.tsx                  # Root component — wires context, layout, and data loading
+├── index.tsx                # React DOM entry point
+├── index.css                # Global baseline styles
+├── styled.d.ts              # styled-components theme type augmentation
+├── react-app-env.d.ts       # CRA ambient type declarations
+├── reportWebVitals.ts       # Web Vitals reporting hook
+├── setupTests.ts            # Jest / Testing Library global setup
+├── assets/
+│   ├── data.json            # Seed data — character names, categories, vote counts
+│   └── img/                 # Static UI images and icons (thumbs, hero, background)
+├── components/
+│   ├── index.ts             # Barrel export for all components
+│   ├── Navbar/              # Top navigation bar
+│   ├── Header/              # Hero banner beneath the nav
+│   ├── TopBanner/           # "Previous Rulings" section header
+│   ├── CardsContainer/      # View switcher and character list renderer
+│   ├── cards/
+│   │   ├── Card/            # Grid card (portrait, vote buttons, gauge bar)
+│   │   └── HorizontalCard/  # List card (landscape layout)
+│   ├── Thumb/               # Reusable thumbs-up / thumbs-down icon button
+│   ├── BottomBanner/        # Call-to-action banner below the cards
+│   └── Footer/              # Page footer
+├── context/
+│   └── LocalStorage.ts      # React context definition for vote state
+├── css/
+│   └── main.css             # App-wide utility and layout CSS
+├── helpers/
+│   ├── characterMapper.ts   # Converts raw JSON objects to typed Character values
+│   ├── characterPhoto.ts    # Resolves the correct image asset for a character
+│   └── media.ts             # Breakpoint constants for styled-components queries
+├── hooks/
+│   └── useLocalStorage.ts   # Shorthand hook that reads from LocalStorageContext
+├── types/
+│   └── Character.ts         # TypeScript interface for a character record
+└── utils/
+    └── percentage.ts        # Helper to compute vote percentage from a ratio
+```
+
+## Directory descriptions
+
+### `assets/`
+
+Contains the static seed data and images bundled with the app. `data.json` holds the initial character records — each entry has a `name`, `description`, `category`, `picture` filename, `lastUpdated` ISO timestamp, and starting `votes` object with `positive` and `negative` counts. The `img/` subfolder stores static UI assets: the thumbs-up and thumbs-down SVGs, the hero background (Pope Francis), the people background image for the bottom banner, the search icon, and other UI icons. Character portrait photos (`kanye.png`, `elon.png`, etc.) are served from `public/img/` and are not bundled with the React app at build time.
+
+### `components/`
+
+All React UI components. `CardsContainer` is the most complex: it reads the current view preference (`list` or `grid`) from a `react-select` dropdown, detects viewport width via a `resize` listener, and renders either `Card` (grid) or `HorizontalCard` (list) for each character. The `Thumb` component is reused by both card variants to render the vote buttons.
+
+### `context/`
+
+`LocalStorage.ts` defines `LocalStorageContext` using React's `createContext`. The context value exposes three properties: `currentCharacters` (the live character array), `storeCurrentCharacters` (writes to both state and `localStorage`), and `vote` (increments a positive or negative count for a given character). The provider is mounted in `App.tsx` around the `<CardsContainer />`.
+
+### `css/`
+
+`main.css` provides global layout rules, including the `.max-centered` wrapper that constrains the main content column width and centres it on wide screens.
+
+### `helpers/`
+
+Pure functions that keep component code clean:
+
+- **`characterMapper.ts`** — `objectToCharacter` and `objectArrayToCharacters` convert plain JSON objects (where `lastUpdated` is a string) into `Character` instances with a proper `Date` object, using `lodash.map`.
+- **`characterPhoto.ts`** — resolves the correct image path for a character's `picture` field.
+- **`media.ts`** — exports a `media` object with `@media (min-width: ...)` query strings for six breakpoints: `xs` (350 px), `xsm` (426 px), `sm` (576 px), `md` (768 px), `lg` (992 px), and `xl` (1200 px), consumed by styled-components template literals.
+
+### `hooks/`
+
+`useLocalStorage.ts` is a single-line hook that calls `useContext(LocalStorageContext)` and re-exports the result. Components import this hook instead of importing the context directly, keeping the coupling to the context API in one place.
+
+### `types/`
+
+`Character.ts` defines the `Character` TypeScript interface used everywhere in the codebase:
+
+```typescript
+export default interface Character {
+  name: string
+  description: string
+  category: string
+  picture: string
+  lastUpdated: Date
+  votes: {
+    positive: number
+    negative: number
+  }
+}
+```
+
+### `utils/`
+
+`percentage.ts` exports `calculatePercentage(value, total)`, which returns `(value / total) * 100`. The gauge bar components use this to convert raw vote counts into the display width percentage.
+
+## Key entry-point files
+
+| File | Purpose |
+|---|---|
+| `src/index.tsx` | Mounts `<App />` into the `#root` DOM node via `ReactDOM.createRoot` |
+| `src/App.tsx` | Loads `data.json` on mount, initialises `localStorage`, provides context, and renders the page layout |
+| `src/assets/data.json` | Single source of truth for character seed data; read once on startup |
+| `src/types/Character.ts` | Shared interface imported by context, helpers, hooks, and components |
+
+<CardGroup cols={2}>
+  <Card title="Components" icon="puzzle-piece" href="/components">
+    Detailed reference for every UI component and its props.
+  </Card>
+  <Card title="State management" icon="database" href="/state-management">
+    How LocalStorageContext connects votes to persistent browser storage.
+  </Card>
+</CardGroup>

@@ -1,0 +1,166 @@
+---
+title: "Grid and list view toggle for character cards"
+description: "Toggle between a card grid and a horizontal list in Rule of Thumb. On mobile the grid is always shown; on desktop the dropdown lets you choose."
+---
+
+Rule of Thumb renders character cards in one of two layouts: **Grid** and **List**. A `react-select` dropdown at the top of the cards section lets you switch between them on desktop. On mobile the app always uses the grid layout, ensuring a consistent experience on small screens regardless of what the dropdown shows.
+
+## How the toggle works
+
+The `CardsContainer` component (`src/components/CardsContainer/index.tsx`) owns the view state. It tracks two pieces of information: whether the viewport is desktop-sized, and which view the user has selected.
+
+```typescript
+const [isDesktop, setIsDesktop] = useState(false)
+const [selectedView, setSelectedView] = useState<'list' | 'grid'>('list')
+```
+
+A `useEffect` attaches a `resize` listener on mount to keep `isDesktop` in sync with the `(min-width: 768px)` media query:
+
+```typescript
+useEffect(() => {
+  const media = window.matchMedia('(min-width: 768px)')
+  const listener = () => setIsDesktop(media.matches)
+  listener()
+  window.addEventListener('resize', listener)
+
+  return () => window.removeEventListener('resize', listener)
+}, [isDesktop])
+```
+
+The `CharactersViewer` helper function receives an `isGrid` boolean that combines both signals:
+
+```typescript
+<CharactersViewer
+  characters={currentCharacters}
+  isGrid={!isDesktop || selectedView === 'grid'}
+/>
+```
+
+`isGrid` is `true` whenever the viewport is below 768 px **or** the user has chosen Grid from the dropdown. Only on desktop with "List" selected does `isGrid` become `false`.
+
+## Responsive behaviour
+
+| Viewport | Dropdown selection | Component rendered |
+|---|---|---|
+| < 768 px (mobile) | Any | `Card` (grid) |
+| ≥ 768 px (desktop) | List | `HorizontalCard` |
+| ≥ 768 px (desktop) | Grid | `Card` (grid) |
+
+<Note>
+  The dropdown is always visible, but on mobile the "List" option has no effect — `Card` is always rendered because `!isDesktop` is `true`.
+</Note>
+
+## The two views
+
+<Tabs>
+  <Tab title="Grid view — Card">
+    The `Card` component (`src/components/cards/Card/index.tsx`) renders each character on a full-bleed background image pulled from `/public/img/` via `retrievePhoto({ photo: picture })` (no resolution tag).
+
+    Content is layered over the image using a semi-transparent rectangle. The card displays:
+    - A dominant-thumb indicator in the top-left corner
+    - The character's name and description
+    - A timestamp + category line (or "Thank you for voting!" post-vote)
+    - Thumb selection buttons and the **Vote Now / Vote Again** button
+    - A `GaugeBar` spanning the full width at the bottom
+
+    ```typescript
+    // Card — always uses plain image path, no resolution tag
+    <CardContent image={retrievePhoto({ photo: picture })}>
+      <Thumb className="thumb-position" up={positivePercentage >= negativePercentage} />
+      {/* name, description, controls */}
+      <GaugeBarContainer>
+        <GaugeBar color="green" percentage={positivePercentage} />
+        <GaugeBar color="yellow" percentage={negativePercentage} />
+      </GaugeBarContainer>
+    </CardContent>
+    ```
+  </Tab>
+  <Tab title="List view — HorizontalCard">
+    The `HorizontalCard` component (`src/components/cards/HorizontalCard/index.tsx`) lays the character out horizontally, using a higher-resolution image on wide screens.
+
+    It tracks an additional breakpoint (`min-width: 992px`) to choose between `@2x` and `@3x` image variants:
+
+    ```typescript
+    useEffect(() => {
+      const media = window.matchMedia('(min-width: 992px)')
+      const listener = () => setIsWideScreen(media.matches)
+      listener()
+      window.addEventListener('resize', listener)
+      return () => window.removeEventListener('resize', listener)
+    }, [isWideScreen])
+    ```
+
+    The resolved image path is then:
+
+    ```typescript
+    retrievePhoto({ photo: picture, tag: isWideScreen ? '@3x.' : '@2x.' })
+    // e.g. /img/elon@3x.png on wide screens, /img/elon@2x.png otherwise
+    ```
+
+    The layout separates the character data (name + description) from the controls (timestamp, thumb buttons, vote button) using `className="data"` and `className="controls"` on their wrapper `div`s. The `GaugeBar` pair appears at the bottom, identical to the grid card.
+  </Tab>
+</Tabs>
+
+## The view selector dropdown
+
+The dropdown is rendered using `react-select` with search disabled. Its options are hard-coded to `"List"` and `"Grid"`:
+
+```typescript
+const options = [
+  { value: 'list', label: 'List' },
+  { value: 'grid', label: 'Grid' }
+]
+
+<Select
+  options={options}
+  value={find(options, option => option.value === selectedView)}
+  onChange={element => setSelectedView(element?.value as 'list' | 'grid')}
+  className="select-container"
+  classNamePrefix="select"
+  isSearchable={false}
+/>
+```
+
+The default selection on first render is `"list"`, so desktop users see the horizontal layout unless they switch to Grid.
+
+## CharactersViewer
+
+`CharactersViewer` is a private helper inside `CardsContainer`. It receives the character list and the resolved `isGrid` flag, then maps each character to the appropriate card component:
+
+```typescript
+function CharactersViewer({
+  isGrid,
+  characters
+}: {
+  isGrid: boolean
+  characters: Character[]
+}): JSX.Element {
+  return (
+    <>
+      {map(characters, (character: Character, index: number) =>
+        isGrid
+          ? <Card key={index} character={character} />
+          : <HorizontalCard key={index} character={character} />
+      )}
+    </>
+  )
+}
+```
+
+<Tip>
+  Both `Card` and `HorizontalCard` share the same voting logic and `GaugeBar` sub-components. Switching views does not reset any vote state because votes are persisted in `localStorage` and React state at the `App` level. See [voting](/voting) for details.
+</Tip>
+
+## Related pages
+
+<CardGroup cols={3}>
+  <Card title="Voting" href="/voting">
+    How votes are cast, stored, and reflected in the gauge bar.
+  </Card>
+  <Card title="Characters" href="/characters">
+    The data model behind each card and the six seed characters.
+  </Card>
+  <Card title="Components" href="/components">
+    Full reference for Card, HorizontalCard, GaugeBar, and VoteButton.
+  </Card>
+</CardGroup>

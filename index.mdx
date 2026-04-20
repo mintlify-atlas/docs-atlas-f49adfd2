@@ -1,97 +1,62 @@
 ---
-title: "Introduction"
-description: "Welcome to the new home for your documentation"
+title: "Rule of Thumb: crowd-sourced public opinion voting"
+description: "Rule of Thumb is a React app where anyone can vote thumbs up or down on notable public figures. Opinions are tallied and displayed in real time."
 ---
 
-## Setting up
+Rule of Thumb is a crowd-sourced court of public opinion — a React and TypeScript web application where users cast thumbs up or thumbs down votes on notable public figures across politics, business, entertainment, and the environment. Votes are persisted locally so your rulings are remembered between sessions, and live percentage gauges show exactly where public sentiment stands.
 
-Get your documentation site up and running in minutes.
-
-<Card
-  title="Start here"
-  icon="rocket"
-  href="/quickstart"
-  horizontal
->
-  Follow our three step quickstart guide.
-</Card>
-
-## Make it yours
-
-Design a docs site that looks great and empowers your users.
-
-<Columns cols={2}>
-  <Card
-    title="Edit locally"
-    icon="pen-to-square"
-    href="/development"
-  >
-    Edit your docs locally and preview them in real time.
+<CardGroup cols={2}>
+  <Card title="Introduction" icon="book-open" href="/introduction">
+    Learn what Rule of Thumb is, how it works, and what makes it tick.
   </Card>
-  <Card
-    title="Customize your site"
-    icon="palette"
-    href="/essentials/settings"
-  >
-    Customize the design and colors of your site to match your brand.
+  <Card title="Quickstart" icon="rocket" href="/quickstart">
+    Clone the repo, install dependencies, and run the app in under five minutes.
   </Card>
-    <Card
-    title="Set up navigation"
-    icon="map"
-    href="/essentials/navigation"
-  >
-    Organize your docs to help users find what they need and succeed with your product.
+  <Card title="Voting" icon="thumbs-up" href="/voting">
+    Understand how the voting system works, from casting a vote to seeing results.
   </Card>
-  <Card
-    title="API documentation"
-    icon="terminal"
-    href="/api-reference/introduction"
-  >
-    Auto-generate API documentation from OpenAPI specifications.
+  <Card title="Components" icon="puzzle-piece" href="/components">
+    Explore the React component library that powers the UI.
   </Card>
-</Columns>
+</CardGroup>
 
-## Create beautiful pages
+## Get up and running
 
-Everything you need to create world-class documentation.
+<Steps>
+  <Step title="Clone the repository">
+    ```bash
+    git clone https://github.com/dannydj/rule-of-thumb.git
+    cd rule-of-thumb
+    ```
+  </Step>
+  <Step title="Install dependencies">
+    ```bash
+    yarn install
+    ```
+  </Step>
+  <Step title="Start the development server">
+    ```bash
+    yarn start
+    ```
+    Open [http://localhost:3000](http://localhost:3000) in your browser to see the app.
+  </Step>
+  <Step title="Cast your first vote">
+    Browse the **Previous Rulings** section, select a character card, click the thumbs up or thumbs down icon, then hit **Vote Now** to submit your opinion.
+  </Step>
+</Steps>
 
-<Columns cols={2}>
-  <Card
-    title="Write with MDX"
-    icon="pen-fancy"
-    href="/essentials/markdown"
-  >
-    Use MDX to style your docs pages.
-  </Card>
-  <Card
-    title="Code samples"
-    icon="code"
-    href="/essentials/code"
-  >
-    Add sample code to demonstrate how to use your product.
-  </Card>
-  <Card
-    title="Images"
-    icon="image"
-    href="/essentials/images"
-  >
-    Display images and other media.
-  </Card>
-  <Card
-    title="Reusable snippets"
-    icon="recycle"
-    href="/essentials/reusable-snippets"
-  >
-    Write once and reuse across your docs.
-  </Card>
-</Columns>
+## What's inside
 
-## Need inspiration?
+Rule of Thumb is built with React 18, TypeScript, and styled-components. Character data is loaded from a static JSON file and votes are stored in `localStorage` — no backend required.
 
-<Card
-  title="See complete examples"
-  icon="stars"
-  href="https://mintlify.com/customers"
->
-  Browse our showcase of exceptional documentation sites.
-</Card>
+<CardGroup cols={3}>
+  <Card title="Project structure" icon="folder-tree" href="/project-structure">
+    Directory layout and how files are organized.
+  </Card>
+  <Card title="Characters" icon="users" href="/characters">
+    How character data is defined, loaded, and mapped.
+  </Card>
+  <Card title="State management" icon="database" href="/state-management">
+    How the app manages and persists vote state.
+  </Card>
+</CardGroup>

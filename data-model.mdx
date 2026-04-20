@@ -1,0 +1,218 @@
+---
+title: "Data model, types, and helper functions"
+description: "The Character interface, raw JSON format, CharacterObject mapping type, and the helper functions that resolve photos and calculate vote percentages."
+---
+
+All character data in Rule of Thumb originates from a single bundled JSON file at `src/assets/data.json`. Before the data reaches React state it passes through two mapping functions in `src/helpers/characterMapper.ts` that convert the raw JSON shape into a fully typed `Character` object. Two additional helpers — `retrievePhoto` and `calculatePercentage` — handle image path resolution and vote percentage arithmetic.
+
+## The `Character` interface
+
+`src/types/Character.ts` defines the canonical shape for a character in React state:
+
+```typescript
+export default interface Character {
+  name: string
+  description: string
+  category: string
+  picture: string
+  lastUpdated: Date
+  votes: {
+    positive: number
+    negative: number
+  }
+}
+```
+
+<ResponseField name="name" type="string" required>
+  The character's display name, for example `"Kanye West"` or `"Malala Yousafzai"`.
+</ResponseField>
+
+<ResponseField name="description" type="string" required>
+  A short biographical sentence shown on the card, truncated to two lines by CSS.
+</ResponseField>
+
+<ResponseField name="category" type="string" required>
+  Topic category such as `"entertainment"`, `"business"`, `"politics"`, or `"environment"`. Displayed via lodash `startCase` on the card.
+</ResponseField>
+
+<ResponseField name="picture" type="string" required>
+  The filename of the character's photo, for example `"kanye.png"`. The full path is resolved at render time by `retrievePhoto`.
+</ResponseField>
+
+<ResponseField name="lastUpdated" type="Date" required>
+  A JavaScript `Date` object parsed from the ISO 8601 string in the JSON file. Formatted for display with `date-fns` `formatDistanceStrict`.
+</ResponseField>
+
+<ResponseField name="votes" type="object" required>
+  <Expandable title="properties">
+    <ResponseField name="votes.positive" type="number" required>
+      Cumulative positive (thumbs up) vote count.
+    </ResponseField>
+    <ResponseField name="votes.negative" type="number" required>
+      Cumulative negative (thumbs down) vote count.
+    </ResponseField>
+  </Expandable>
+</ResponseField>
+
+## JSON data format
+
+The seed data in `src/assets/data.json` wraps the character array in a `data` key. Each entry matches the `CharacterObject` shape — identical to `Character` except `lastUpdated` is an ISO 8601 string rather than a `Date`:
+
+```json
+{
+  "data": [
+    {
+      "name": "Kanye West",
+      "description": "Born in Atlanta and raised in Chicago, West was first known as a producer for Roc-A-Fella Records in the early 2000s, producing singles for several mainstream artists.",
+      "category": "entertainment",
+      "picture": "kanye.png",
+      "lastUpdated": "2020-03-10T23:08:57.892Z",
+      "votes": {
+        "positive": 23,
+        "negative": 36
+      }
+    }
+  ]
+}
+```
+
+The bundled dataset contains six characters: Kanye West, Mark Zuckerberg, Cristina Fernández de Kirchner, Malala Yousafzai, Elon Musk, and Greta Thunberg.
+
+## `CharacterObject` type
+
+`src/helpers/characterMapper.ts` defines `CharacterObject` as the raw JSON shape before the `lastUpdated` field is parsed. It mirrors `Character` exactly except `lastUpdated` is typed as `string`:
+
+```typescript
+type CharacterObject = {
+  name: string
+  description: string
+  category: string
+  picture: string
+  lastUpdated: string
+  votes: {
+    positive: number
+    negative: number
+  }
+}
+```
+
+This type is local to the module and is not exported.
+
+## Mapping functions
+
+### `objectToCharacter`
+
+Converts a single `CharacterObject` into a `Character`. The only transformation is parsing `lastUpdated` from a string to a `Date`:
+
+```typescript
+export function objectToCharacter(object: CharacterObject): Character {
+  return {
+    name: object.name,
+    description: object.description,
+    category: object.category,
+    picture: object.picture,
+    lastUpdated: new Date(object.lastUpdated),
+    votes: {
+      positive: object.votes.positive,
+      negative: object.votes.negative
+    }
+  }
+}
+```
+
+<ParamField path="object" type="CharacterObject" required>
+  A single raw character entry from `data.json` with `lastUpdated` as an ISO 8601 string.
+</ParamField>
+
+<ResponseField name="returns" type="Character">
+  A fully typed `Character` object with `lastUpdated` converted to a `Date` instance.
+</ResponseField>
+
+### `objectArrayToCharacters`
+
+Maps an array of `CharacterObject` entries to `Character[]` using lodash `map`:
+
+```typescript
+export function objectArrayToCharacters(objectArray: CharacterObject[]): Character[] {
+  return map(objectArray, object => objectToCharacter(object))
+}
+```
+
+Called in `App.tsx` on mount as `objectArrayToCharacters(data.data)` where `data` is the imported `data.json` module.
+
+<ParamField path="objectArray" type="CharacterObject[]" required>
+  The `data` array from `assets/data.json`.
+</ParamField>
+
+<ResponseField name="returns" type="Character[]">
+  The full array of typed `Character` objects ready for React state.
+</ResponseField>
+
+## `calculatePercentage`
+
+`src/utils/percentage.ts` exports a single arithmetic utility used by `Card` and `HorizontalCard` to compute the positive and negative vote share for the `GaugeBar`:
+
+```typescript
+export function calculatePercentage(value: number, total: number) {
+  return (value / total) * 100
+}
+```
+
+<ParamField path="value" type="number" required>
+  The vote count for one direction, either `votes.positive` or `votes.negative`.
+</ParamField>
+
+<ParamField path="total" type="number" required>
+  The sum of `votes.positive + votes.negative`.
+</ParamField>
+
+<ResponseField name="returns" type="number">
+  The percentage share as a raw floating-point number (0–100). The `GaugeBar` component rounds the result to two decimal places using lodash `round` before rendering it.
+</ResponseField>
+
+<Warning>
+  If `total` is `0` (a character with no votes at all), this function returns `NaN`. The seed data always includes at least one vote per character, so this edge case does not arise in practice.
+</Warning>
+
+## `retrievePhoto`
+
+`src/helpers/characterPhoto.ts` resolves a character's `picture` filename to a full URL under the `public/img/` directory. The `PUBLIC_URL` environment variable is prepended so the path works correctly in both development and production builds:
+
+```typescript
+const IMAGES_PATH = `${process.env.PUBLIC_URL}/img/`
+
+export function retrievePhoto({ photo, tag }: { photo: string; tag?: string }) {
+  if (!tag) {
+    return `${IMAGES_PATH}${photo}`
+  }
+
+  const photoTokens = split(photo, '.')
+  return `${IMAGES_PATH}${photoTokens[0]}${tag}${photoTokens[1]}`
+}
+```
+
+<ParamField path="photo" type="string" required>
+  The filename from `Character.picture`, for example `"kanye.png"`.
+</ParamField>
+
+<ParamField path="tag" type="string">
+  An optional resolution tag inserted between the filename stem and the extension. `HorizontalCard` passes `"@3x."` on wide screens and `"@2x."` on narrower screens to request a higher-density image. When omitted, the plain filename is used (as in `Card`).
+</ParamField>
+
+<ResponseField name="returns" type="string">
+  A fully resolved image URL such as `/img/kanye.png` or `/img/kanye@3x.png`.
+</ResponseField>
+
+## Related pages
+
+<CardGroup cols={3}>
+  <Card title="State management" icon="database" href="/state-management">
+    How objectArrayToCharacters feeds App.tsx state and how characters are kept in sync with localStorage.
+  </Card>
+  <Card title="Components" icon="puzzle-piece" href="/components">
+    How Card and HorizontalCard consume the Character type to render names, photos, and gauge bars.
+  </Card>
+  <Card title="Characters" icon="user" href="/characters">
+    The six characters included in the bundled dataset and their categories.
+  </Card>
+</CardGroup>

@@ -1,0 +1,201 @@
+---
+title: "React components reference for Rule of Thumb"
+description: "A complete guide to every React component in the Rule of Thumb app, including props, structure, and usage examples for layout and card components."
+---
+
+Rule of Thumb is composed of two groups of React components: layout components that frame the page structure, and card components that handle character display and voting interactions. All components are written in TypeScript and exported from `src/components/index.ts`. Card components consume the `LocalStorageContext` to read and update vote state.
+
+<Tabs>
+  <Tab title="Layout components">
+
+Layout components have no props — they are stateless and render fixed UI structure. They are assembled in `App.tsx` and wrap the main content area.
+
+### Navbar
+
+`src/components/Navbar/index.tsx`
+
+Renders the top navigation bar with the site logo (`Rule of thumb.`), a hamburger menu button for mobile, and a `<ul>` of links: **Past Trials**, **How It Works**, and **Login / Sign Up**. A search form with an icon button is included inline in the links list.
+
+### Header
+
+`src/components/Header/index.tsx`
+
+Renders the hero section featuring Pope Francis as the featured character. Displays a glass-background featured card with a title, description, and thumbs up/down buttons. Uses a responsive `srcSet` (`750w` / `1440w`) for the background image and shows a closing gauge countdown at the bottom of the hero.
+
+### TopBanner
+
+`src/components/TopBanner/index.tsx`
+
+Renders an `<aside>` banner above the cards section. Contains a left panel with the tagline "Speak out. Be heard. Be counted" and a right panel explaining the Rule of Thumb concept. Includes a close button with an inline SVG icon, though no dismiss logic is currently wired to it.
+
+### BottomBanner
+
+`src/components/BottomBanner/index.tsx`
+
+Renders a full-bleed `<aside>` banner below the cards section. Shows a background people image with a responsive `srcSet`, a heading asking users to submit names, and a "Submit a name" call-to-action button.
+
+### Footer
+
+`src/components/Footer/index.tsx`
+
+Renders a `<footer>` with two columns: a links list (Terms and Conditions, Privacy Policy, Contact Us) and a social links section with Facebook and Twitter SVG icon links.
+
+### CardsContainer
+
+`src/components/CardsContainer/index.tsx`
+
+Reads `currentCharacters` from `LocalStorageContext` via `useLocalStorage()`. Renders a "Previous Rulings" heading and a `react-select` dropdown to switch between `list` and `grid` views. Uses a `window.matchMedia` listener to detect viewports below 768 px and automatically switch to grid layout. Delegates rendering to the internal `CharactersViewer` component, which maps each `Character` to either a `Card` (grid) or `HorizontalCard` (list).
+
+<Note>
+  `CardsContainer` is the only layout component that consumes context. It must be rendered inside `LocalStorageContext.Provider`.
+</Note>
+
+  </Tab>
+  <Tab title="Card components">
+
+Card components accept a `character` prop and manage their own voting state locally. They read the `vote` function from `LocalStorageContext` via `useLocalStorage()` to dispatch vote updates upward.
+
+### Card
+
+`src/components/cards/Card/index.tsx`
+
+Vertical card used in the grid view. Sized at 351×351 px with the character's photo as a CSS background image. Renders the character's name, description, a "time ago in Category" message (via `date-fns` `formatDistanceStrict`), thumb buttons, a `VoteButton`, and a `GaugeBar` at the bottom showing positive/negative percentages.
+
+<ParamField path="character" type="Character" required>
+  The character to display. Provides name, description, category, picture, lastUpdated, and votes.
+</ParamField>
+
+### HorizontalCard
+
+`src/components/cards/HorizontalCard/index.tsx`
+
+Horizontal card used in the list view. Functionally identical to `Card` but uses a wider layout. Also listens to `window.matchMedia('(min-width: 992px)')` to resolve a `@3x.` vs `@2x.` image tag for higher-density displays via `retrievePhoto`.
+
+<ParamField path="character" type="Character" required>
+  The character to display. Provides name, description, category, picture, lastUpdated, and votes.
+</ParamField>
+
+### GaugeBar
+
+`src/components/cards/GaugeBar/index.tsx`
+
+Renders a single segment of the vote percentage gauge. Displays a thumb icon and a rounded percentage label. Two `GaugeBar` instances side by side (green + yellow) form the full gauge shown at the bottom of each card.
+
+<ParamField path="color" type='"green" | "yellow"' required>
+  `"green"` renders a thumbs-up bar for positive votes. `"yellow"` renders a thumbs-down bar for negative votes.
+</ParamField>
+
+<ParamField path="percentage" type="number" required>
+  The vote share as a percentage (0–100), calculated by `calculatePercentage(votes.positive, total)` or `calculatePercentage(votes.negative, total)`.
+</ParamField>
+
+### VoteButton
+
+`src/components/cards/VoteButton/index.tsx`
+
+Renders a styled `<button>` that reads "Vote Now" before voting and "Vote Again" after. When `disabled` is `true`, the `onClick` handler is set to `undefined` so the button is inert without a native `disabled` attribute.
+
+<ParamField path="disabled" type="boolean" required>
+  When `true`, the button does not respond to clicks. Becomes `false` once the user selects a thumb direction.
+</ParamField>
+
+<ParamField path="handleClick" type="() => void" required>
+  Called when the button is clicked and `disabled` is `false`. Dispatches the vote, toggles `hasVoted`, and hides the thumb selectors.
+</ParamField>
+
+<ParamField path="hasVoted" type="boolean" required>
+  When `true`, the button label switches to "Vote Again".
+</ParamField>
+
+### Thumb
+
+`src/components/Thumb/index.tsx`
+
+Renders a `<button>` containing a thumbs up or thumbs down image. Used in three contexts: as a non-interactive sentiment indicator at the top of each card, and as interactive thumb-up and thumb-down selectors within the voting controls.
+
+<ParamField path="up" type="boolean">
+  When `true`, renders the thumbs-up image and sets `aria-label="thumbs up"`. Defaults to thumbs down when omitted.
+</ParamField>
+
+<ParamField path="onClick" type="() => void">
+  Click handler attached to the button. When omitted, `onClick` is set to `undefined` and the button is not interactive.
+</ParamField>
+
+<ParamField path="className" type="string">
+  Additional CSS classes applied to the button. Used to add `white-border` for a selected state and `left-separation` for spacing between the two thumb buttons.
+</ParamField>
+
+  </Tab>
+</Tabs>
+
+## Usage example: Card component
+
+The following shows how `Card` is rendered inside `CharactersViewer` and the full JSX structure it produces.
+
+```tsx
+// src/components/CardsContainer/index.tsx
+function CharactersViewer({ isGrid, characters }: { isGrid: boolean; characters: Character[] }): JSX.Element {
+  return (
+    <>
+      {map(characters, (character: Character, index: number) =>
+        isGrid ? <Card key={index} character={character} /> : <HorizontalCard key={index} character={character} />
+      )}
+    </>
+  )
+}
+```
+
+The `Card` component itself renders the following structure:
+
+```tsx
+// src/components/cards/Card/index.tsx
+return (
+  <CardContent image={retrievePhoto({ photo: picture })}>
+    <Thumb className="thumb-position" up={positivePercentage >= negativePercentage} />
+    <Rectangle>
+      <div>
+        <Name className="white-text name">
+          <span>{name}</span>
+        </Name>
+        <Description className="white-text text-box margin-bottom-12">{description}</Description>
+      </div>
+      <div>
+        <Message className="white-text text-box margin-bottom-12">
+          {hasVoted ? 'Thank you for voting!' : `${time} in ${startCase(category)}`}
+        </Message>
+        <Controls className="text-box margin-bottom-12">
+          {visible && (
+            <>
+              <Thumb onClick={() => setIsThumbsUp(!isThumbsUp)} up className={isThumbsUp ? 'white-border' : ''} />
+              <Thumb onClick={() => setIsThumbsDown(!isThumbsDown)} className={`left-separation ${isThumbsDown ? 'white-border' : ''}`} />
+            </>
+          )}
+          <VoteButton disabled={disabled} handleClick={handleClick} hasVoted={hasVoted} />
+        </Controls>
+      </div>
+    </Rectangle>
+    <GaugeBarContainer>
+      <GaugeBar color="green" percentage={positivePercentage} />
+      <GaugeBar color="yellow" percentage={negativePercentage} />
+    </GaugeBarContainer>
+  </CardContent>
+)
+```
+
+<Tip>
+  `CardContent` is a styled-component that accepts an `image` prop and sets the character's photo as a CSS `background` via `retrievePhoto`. See [data model](/data-model) for how photo paths are resolved.
+</Tip>
+
+## Related pages
+
+<CardGroup cols={3}>
+  <Card title="State management" icon="database" href="/state-management">
+    How LocalStorageContext and the vote function connect components to persistent state.
+  </Card>
+  <Card title="Data model" icon="brackets-curly" href="/data-model">
+    The Character interface and how JSON data is mapped to typed objects.
+  </Card>
+  <Card title="Voting" icon="thumbs-up" href="/voting">
+    The end-to-end voting flow from thumb press to localStorage write.
+  </Card>
+</CardGroup>

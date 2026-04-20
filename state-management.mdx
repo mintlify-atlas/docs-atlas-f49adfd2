@@ -1,0 +1,169 @@
+---
+title: "State management and data flow in Rule of Thumb"
+description: "How App.tsx, LocalStorageContext, and the useLocalStorage hook work together to load data, persist votes, and share state across the component tree."
+---
+
+Rule of Thumb uses React's built-in Context API rather than an external state library. `App.tsx` owns the `characters` array as the single source of truth, exposes it through `LocalStorageContext`, and keeps `localStorage` in sync on every write. Any component that needs to read characters or dispatch a vote calls the `useLocalStorage()` hook to access the context value.
+
+## State ownership
+
+`App.tsx` declares the root state with a single `useState` call:
+
+```typescript
+const [characters, setCharacters] = useState<Character[]>([])
+```
+
+On mount, a `useEffect` loads data from the bundled `assets/data.json`, converts it to typed `Character` objects, and writes the initial state:
+
+```typescript
+useEffect(() => {
+  ;(async () => {
+    try {
+      const currentCharacters = objectArrayToCharacters(data.data)
+      storeCurrentCharacters(currentCharacters)
+    } catch (error) {
+      console.warn(error)
+    }
+  })()
+}, [])
+```
+
+## The `storeCurrentCharacters` function
+
+Every state update, whether the initial load or a vote, routes through `storeCurrentCharacters`. It writes to `localStorage` and calls `setCharacters` in a single operation so the two are always in sync:
+
+```typescript
+const storeCurrentCharacters = (currentCharacters: Character[]) => {
+  localStorage.setItem('characters', JSON.stringify(currentCharacters))
+  setCharacters(currentCharacters)
+}
+```
+
+<Note>
+  Reading from `localStorage` on startup is not currently implemented. The app always loads from `assets/data.json` on mount and overwrites any previously persisted data.
+</Note>
+
+## The `vote` function
+
+`vote` receives a `character` reference and a direction (`'positive'` or `'negative'`). It maps over the current `characters` array, increments the matching character's vote count, and passes the new array to `storeCurrentCharacters`:
+
+```typescript
+const vote = ({ character, vote }: { character: Character; vote: 'positive' | 'negative' }) => {
+  const currentCharacters = characters.map(characterItem => {
+    if (characterItem.name === character.name) {
+      return {
+        ...characterItem,
+        votes: { ...characterItem.votes, [vote]: characterItem.votes[vote] + 1 }
+      }
+    }
+    return characterItem
+  })
+
+  storeCurrentCharacters(currentCharacters)
+}
+```
+
+## Context definition
+
+`LocalStorageContext` is created in `src/context/LocalStorage.ts` with the following interface:
+
+```typescript
+export type LocalStorageContextProps = {
+  currentCharacters?: Character[] | null
+  storeCurrentCharacters: (characters: Character[]) => void
+  vote: ({ character, vote }: { character: Character; vote: 'positive' | 'negative' }) => void
+}
+
+const LocalStorageContext = createContext<LocalStorageContextProps>({
+  currentCharacters: undefined,
+  storeCurrentCharacters: () => undefined,
+  vote: () => undefined
+})
+```
+
+The context object has three members:
+
+| Member | Type | Description |
+|---|---|---|
+| `currentCharacters` | `Character[] \| null \| undefined` | The full list of characters with current vote totals. |
+| `storeCurrentCharacters` | `(characters: Character[]) => void` | Persists a new character array to both `localStorage` and React state. |
+| `vote` | `({ character, vote }) => void` | Increments a single character's positive or negative vote count. |
+
+## Context provider
+
+`App.tsx` memoizes the context value to avoid unnecessary re-renders and wraps only the `<CardsContainer>` — the only subtree that needs access to vote state:
+
+```tsx
+const localStorageData = useMemo(
+  () => ({ currentCharacters: characters, storeCurrentCharacters, vote }),
+  [characters]
+)
+
+return (
+  // ...
+  <LocalStorageContext.Provider value={localStorageData}>
+    <CardsContainer />
+  </LocalStorageContext.Provider>
+)
+```
+
+## The `useLocalStorage` hook
+
+`src/hooks/useLocalStorage.ts` is a thin wrapper around `useContext` that returns the typed context value. Every component that needs characters or the vote function imports this hook instead of importing the context directly:
+
+```typescript
+import { useContext } from 'react'
+import LocalStorageContext, { LocalStorageContextProps } from '../context/LocalStorage'
+
+export default (): LocalStorageContextProps => useContext(LocalStorageContext)
+```
+
+Usage inside a component:
+
+```typescript
+// Inside Card or HorizontalCard
+const { vote } = useLocalStorage()
+
+// Inside CardsContainer
+const { currentCharacters } = useLocalStorage()
+```
+
+## Data flow
+
+<Steps>
+  <Step title="App mounts">
+    `useEffect` runs once. `objectArrayToCharacters(data.data)` converts the JSON array into `Character[]` objects with typed `Date` fields.
+  </Step>
+  <Step title="storeCurrentCharacters called">
+    `localStorage.setItem('characters', JSON.stringify(currentCharacters))` persists the array. `setCharacters(currentCharacters)` updates React state and triggers a re-render.
+  </Step>
+  <Step title="Context value memoized">
+    `useMemo` recomputes `localStorageData` whenever `characters` changes, providing the updated `currentCharacters`, `storeCurrentCharacters`, and `vote` to all consumers.
+  </Step>
+  <Step title="CardsContainer renders">
+    `useLocalStorage()` returns the current context value. `currentCharacters` is mapped to `Card` or `HorizontalCard` components based on the selected view and screen width.
+  </Step>
+  <Step title="User selects a thumb direction">
+    Clicking a `Thumb` button in a card sets local state (`isThumbsUp` or `isThumbsDown`) and enables the `VoteButton` by setting `disabled` to `false`.
+  </Step>
+  <Step title="User clicks Vote Now">
+    `handleClick` calls `vote({ character, vote: isThumbsUp ? 'positive' : 'negative' })` from the context. `App.tsx` increments the matching character's vote count and calls `storeCurrentCharacters` with the updated array.
+  </Step>
+  <Step title="State propagates">
+    React re-renders `CardsContainer` and all card components with the new vote totals. `GaugeBar` percentages update immediately.
+  </Step>
+</Steps>
+
+## Related pages
+
+<CardGroup cols={3}>
+  <Card title="Components" icon="puzzle-piece" href="/components">
+    How Card, HorizontalCard, GaugeBar, VoteButton, and Thumb use context to render and dispatch votes.
+  </Card>
+  <Card title="Data model" icon="brackets-curly" href="/data-model">
+    The Character interface and the mapping functions that convert raw JSON into typed state.
+  </Card>
+  <Card title="Voting" icon="thumbs-up" href="/voting">
+    The complete user interaction flow from thumb selection to persisted vote.
+  </Card>
+</CardGroup>
